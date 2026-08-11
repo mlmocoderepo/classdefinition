@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Membership Code Classifier</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+        .draggable-item {
+            cursor: grab;
+            user-select: none;
+            transition: all 0.2s ease;
+        }
+        .draggable-item:active {
+            cursor: grabbing;
+        }
+        .draggable-item.dragging {
+            opacity: 0.4;
+            transform: scale(0.98);
+        }
+        .drop-zone {
+            transition: all 0.2s ease;
+        }
+        .drop-zone.drag-over {
+            background-color: rgba(59, 130, 246, 0.1);
+            transform: scale(1.01);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-full flex flex-col">
+
+    <header class="bg-slate-800 border-b border-slate-700 py-4 px-6 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 p-2.5 rounded-xl text-white shadow-lg shadow-blue-500/30">
+                    <i class="fa-solid fa-code text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-white">Java Class Structure Trainer</h1>
+                    <p class="text-xs text-slate-400">Drag attributes and methods into Membership.java class zones</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap justify-end">
+                <!-- Font size controls and Reset button with gap -->
+                <div class="flex items-center gap-1 bg-slate-900/80 p-1 rounded-lg border border-slate-700 mr-2">
+                    <button onclick="changeFontSize(-1)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded transition-colors flex items-center gap-1" title="Decrease font size">
+                        <i class="fa-solid fa-minus"></i> A-
+                    </button>
+                    <span id="fontSizeIndicator" class="text-xs font-mono text-slate-400 px-1.5">11px</span>
+                    <button onclick="changeFontSize(1)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded transition-colors flex items-center gap-1" title="Increase font size">
+                        <i class="fa-solid fa-plus"></i> A+
+                    </button>
+                </div>
+
+                <button onclick="resetGame()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-rotate-right"></i> Reset Game
+                </button>
+                <button onclick="submitAnswer()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-2 shadow-lg shadow-blue-600/30">
+                    <i class="fa-solid fa-paper-plane"></i> Submit Answer
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div id="feedbackBanner" class="max-w-7xl w-full mx-auto px-6 mt-6 transition-all duration-300">
+        <div id="statusAlert" class="p-4 rounded-xl border bg-slate-800 border-slate-700 text-slate-300 flex items-center justify-between shadow-lg">
+            <div class="flex items-center gap-3">
+                <div id="statusIcon" class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-slate-400">
+                    <i class="fa-solid fa-hourglass-start"></i>
+                </div>
+                <div>
+                    <h3 id="statusTitle" class="font-semibold text-sm">Drag and drop code snippets</h3>
+                    <p id="statusDesc" class="text-xs text-slate-400">Place correct attributes into the attribute zone & methods into the method zone, leaving the 3 wrong code snippets in the pool.</p>
+                </div>
+            </div>
+            <div class="text-right">
+                <span id="scoreTracker" class="text-sm font-mono font-bold bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-700 text-blue-400">0 / 8 Placed</span>
+            </div>
+        </div>
+    </div>
+
+    <main class="max-w-7xl w-full mx-auto p-6 flex-grow grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        
+        <!-- Left Column: Unsorted Code Snippets Pool -->
+        <section class="bg-slate-800/80 backdrop-blur border border-slate-700 rounded-2xl p-5 shadow-xl flex flex-col h-full lg:sticky lg:top-6">
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-700">
+                <h2 class="font-semibold text-slate-200 flex items-center gap-2">
+                    <i class="fa-solid fa-cubes text-blue-400"></i> Unsorted Code Snippets
+                </h2>
+                <span id="poolCount" class="text-xs font-mono bg-slate-700 px-2.5 py-1 rounded-full text-slate-300">8 items</span>
+            </div>
+            <p class="text-xs text-slate-400 mb-4">Drag correct attributes into the attribute zone, and correct methods into the method zone.</p>
+            
+            <div id="snippetPool" class="space-y-3 min-h-[350px] flex-grow">
+                <!-- Dynamically populated -->
+            </div>
+        </section>
+
+        <!-- Right Column: Interactive Class Editor Target with Separate Dashed Zones -->
+        <div class="lg:col-span-2">
+            <section class="bg-slate-950 border border-slate-800 rounded-2xl p-5 shadow-2xl flex flex-col font-mono text-xs">
+                
+                <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800 text-slate-400 font-sans text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+                        <span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
+                        <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+                        <span class="ml-2 text-slate-400 font-mono">Membership.java</span>
+                    </div>
+                    <span class="text-[11px] text-slate-500">Java Code Editor Canvas</span>
+                </div>
+
+                <div class="text-slate-300 space-y-2 overflow-x-auto p-2">
+                    <div class="text-amber-400/90">import <span class="text-blue-300">java.time.LocalDate</span>;</div>
+                    <div class="h-1"></div>
+                    <div class="text-purple-400 font-semibold">class <span class="text-blue-400">Membership</span> {</div>
+                    
+                    <!-- Attributes Drop Zone -->
+                    <div class="pl-6 py-1 my-1 border-l-2 border-emerald-500/30">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="text-slate-500 text-[11px] font-sans italic">// Attributes Drop Zone</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded uppercase font-sans font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">attribute</span>
+                        </div>
+                        <div id="attributesZone" class="drop-zone border-2 border-dashed border-emerald-500 rounded-xl p-3 min-h-[120px] flex flex-col gap-3 bg-slate-900/60 transition-all" ondragover="allowDrop(event, 'attribute')" ondragleave="dropLeave(event)" ondrop="drop(event, 'attribute')">
+                            <div class="text-center py-6 text-slate-600 text-[11px] italic pointer-events-none drop-placeholder font-sans">
+                                <i class="fa-solid fa-arrow-down text-sm mb-1 block"></i>
+                                Drop valid attributes here
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="h-2"></div>
+
+                    <!-- Methods Drop Zone -->
+                    <div class="pl-6 py-1 my-1 border-l-2 border-amber-500/30">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="text-slate-500 text-[11px] font-sans italic">// Methods Drop Zone</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded uppercase font-sans font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">method</span>
+                        </div>
+                        <div id="methodsZone" class="drop-zone border-2 border-dashed border-amber-500 rounded-xl p-3 min-h-[160px] flex flex-col gap-3 bg-slate-900/60 transition-all" ondragover="allowDrop(event, 'method')" ondragleave="dropLeave(event)" ondrop="drop(event, 'method')">
+                            <div class="text-center py-8 text-slate-600 text-[11px] italic pointer-events-none drop-placeholder font-sans">
+                                <i class="fa-solid fa-arrow-down text-sm mb-1 block"></i>
+                                Drop valid methods here
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-purple-400 font-semibold">}</div>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <script>
+        const initialSnippets = [
+            {
+                id: 'attr-1',
+                code: 'String memberId;',
+                type: 'attribute',
+                correct: true
+            },
+            {
+                id: 'attr-2',
+                code: 'LocalDate expiryDate;',
+                type: 'attribute',
+                correct: true
+            },
+            {
+                id: 'attr-3',
+                code: 'boolean isActive;',
+                type: 'attribute',
+                correct: true
+            },
+            {
+                id: 'attr-wrong-1',
+                code: 'boolean IsActive;',
+                type: 'attribute',
+                correct: false,
+                reason: 'Variable names should start with lowercase (isActive)'
+            },
+            {
+                id: 'meth-1',
+                code: `void activate() {\n    isActive = true;\n    expiryDate = LocalDate.now().plusYears(1);\n}`,
+                type: 'method',
+                correct: true
+            },
+            {
+                id: 'meth-2',
+                code: `void cancel() {\n    isActive = false;\n    expiryDate = LocalDate.now();\n}`,
+                type: 'method',
+                correct: true
+            },
+            {
+                id: 'meth-wrong-1',
+                code: `void Activate() {\n    isActive = true;\n    expiryDate = LocalDate.now().plusYears(1);\n}`,
+                type: 'method',
+                correct: false,
+                reason: 'Method names should start with lowercase (activate)'
+            },
+            {
+                id: 'meth-wrong-2',
+                code: `void cancel() {\n    isActive = true;\n    expiryDate = LocalDate.now();\n}`,
+                type: 'method',
+                correct: false,
+                reason: 'Incorrect method logic (cancel should set isActive to false, not true)'
+            }
+        ];
+
+        let snippets = [];
+        let draggedId = null;
+        let isSubmitted = false;
+        let currentCodeFontSize = 11;
+
+        function initGame() {
+            isSubmitted = false;
+            snippets = [...initialSnippets].sort(() => Math.random() - 0.5);
+            snippets.forEach(s => {
+                s.isPlaced = false;
+                s.placedZone = null;
+            });
+            renderPool();
+            renderZones();
+            updateStatus();
+            updateCodeFontSizeUI();
+        }
+
+        function changeFontSize(delta) {
+            currentCodeFontSize = Math.max(9, Math.min(18, currentCodeFontSize + delta));
+            updateCodeFontSizeUI();
+        }
+
+        function updateCodeFontSizeUI() {
+            document.getElementById('fontSizeIndicator').innerText = `${currentCodeFontSize}px`;
+            const styleId = 'dynamic-code-font-size';
+            let styleEl = document.getElementById(styleId);
+            if (!styleEl) {
+                styleEl = document.createElement('style');
+                styleEl.id = styleId;
+                document.head.appendChild(styleEl);
+            }
+            styleEl.innerHTML = `
+                .dynamic-code-text {
+                    font-size: ${currentCodeFontSize}px !important;
+                }
+            `;
+        }
+
+        function renderPool() {
+            const poolEl = document.getElementById('snippetPool');
+            const unplacedSnippets = snippets.filter(s => !s.isPlaced);
+            
+            document.getElementById('poolCount').innerText = `${unplacedSnippets.length} items`;
+            
+            if (unplacedSnippets.length === 0) {
+                poolEl.innerHTML = `
+                    <div class="text-center py-12 text-slate-500 text-sm bg-slate-900/30 rounded-xl border border-dashed border-slate-700/50">
+                        <i class="fa-solid fa-circle-check text-emerald-500 text-2xl mb-2 block"></i>
+                        All items have been placed!
+                    </div>
+                `;
+                return;
+            }
+
+            poolEl.innerHTML = '';
+            unplacedSnippets.forEach(snippet => {
+                poolEl.appendChild(createSnippetElement(snippet));
+            });
+        }
+
+        function renderZones() {
+            renderSingleZone('attributesZone', 'attribute');
+            renderSingleZone('methodsZone', 'method');
+        }
+
+        function renderSingleZone(elementId, zoneType) {
+            const zoneEl = document.getElementById(elementId);
+            const placed = snippets.filter(s => s.isPlaced && s.placedZone === zoneType);
+            const placeholder = zoneEl.querySelector('.drop-placeholder');
+            
+            zoneEl.innerHTML = '';
+            
+            if (placed.length === 0) {
+                if (placeholder) {
+                    zoneEl.appendChild(placeholder);
+                } else {
+                    const ph = document.createElement('div');
+                    ph.className = 'text-center py-8 text-slate-600 text-[11px] italic pointer-events-none drop-placeholder font-sans';
+                    ph.innerHTML = `<i class="fa-solid fa-arrow-down text-sm mb-1 block"></i>Drop valid ${zoneType}s here`;
+                    zoneEl.appendChild(ph);
+                }
+            } else {
+                placed.forEach(snippet => {
+                    zoneEl.appendChild(createSnippetElement(snippet, true));
+                });
+            }
+        }
+
+        function createSnippetElement(snippet, isPlaced = false) {
+            const div = document.createElement('div');
+            div.className = `draggable-item bg-slate-900 border rounded-xl p-3 code-font relative group shadow-sm transition-all`;
+            div.setAttribute('draggable', 'true');
+            div.dataset.id = snippet.id;
+
+            if (isPlaced && isSubmitted) {
+                if (snippet.correct) {
+                    div.classList.add('border-emerald-500/50', 'bg-emerald-950/20');
+                } else {
+                    div.classList.add('border-rose-500/50', 'bg-rose-950/20');
+                }
+            } else {
+                div.classList.add('border-slate-700', 'hover:border-slate-600', 'hover:bg-slate-900/80');
+            }
+
+            const formattedCode = escapeHtml(snippet.code);
+            
+            div.innerHTML = `
+                <div class="flex items-start justify-between gap-2">
+                    <pre class="whitespace-pre-wrap overflow-x-auto text-slate-200 dynamic-code-text leading-relaxed flex-grow">${formattedCode}</pre>
+                    <div class="flex flex-col items-end gap-1 flex-shrink-0">
+                        <span class="text-[10px] px-1.5 py-0.5 rounded uppercase font-sans font-semibold ${snippet.type === 'attribute' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                            ${snippet.type}
+                        </span>
+                        ${isPlaced && !isSubmitted ? `<button onclick="returnToPool('${snippet.id}')" class="text-slate-400 hover:text-slate-200 p-1 transition-colors" title="Return to pool"><i class="fa-solid fa-xmark text-xs"></i></button>` : ''}
+                    </div>
+                </div>
+                ${isPlaced && isSubmitted && !snippet.correct ? `
+                    <div class="mt-2 pt-2 border-t border-rose-500/20 text-[10px] text-rose-300 font-sans flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-exclamation text-rose-400"></i> ${snippet.reason}
+                    </div>
+                ` : ''}
+            `;
+
+            div.addEventListener('dragstart', (e) => {
+                if (isSubmitted) return;
+                draggedId = snippet.id;
+                div.classList.add('dragging');
+                e.dataTransfer.setData('text/plain', snippet.id);
+            });
+
+            div.addEventListener('dragend', () => {
+                div.classList.remove('dragging');
+                draggedId = null;
+            });
+
+            return div;
+        }
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+        }
+
+        function allowDrop(e, targetZoneType) {
+            e.preventDefault();
+            const snippet = snippets.find(s => s.id === draggedId);
+            if (snippet && snippet.type === targetZoneType) {
+                e.currentTarget.classList.add('drag-over');
+                e.dataTransfer.dropEffect = 'move';
+            } else {
+                e.dataTransfer.dropEffect = 'none';
+            }
+        }
+
+        function dropLeave(e) {
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function drop(e, zoneType) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('drag-over');
+            
+            const id = e.dataTransfer.getData('text/plain') || draggedId;
+            if (!id) return;
+
+            const snippet = snippets.find(s => s.id === id);
+            if (snippet && snippet.type === zoneType) {
+                snippet.isPlaced = true;
+                snippet.placedZone = zoneType;
+                isSubmitted = false;
+                renderPool();
+                renderZones();
+                updateStatus();
+            }
+        }
+
+        function returnToPool(id) {
+            const snippet = snippets.find(s => s.id === id);
+            if (snippet) {
+                snippet.isPlaced = false;
+                snippet.placedZone = null;
+                isSubmitted = false;
+                renderPool();
+                renderZones();
+                updateStatus();
+            }
+        }
+
+        function submitAnswer() {
+            isSubmitted = true;
+            renderPool();
+            renderZones();
+            updateStatus();
+        }
+
+        function updateStatus() {
+            const placedSnippets = snippets.filter(s => s.isPlaced);
+            const alertEl = document.getElementById('statusAlert');
+            const iconEl = document.getElementById('statusIcon');
+            const titleEl = document.getElementById('statusTitle');
+            const descEl = document.getElementById('statusDesc');
+            const scoreEl = document.getElementById('scoreTracker');
+
+            scoreEl.innerText = `${placedSnippets.length} / ${snippets.length} Placed`;
+
+            if (!isSubmitted) {
+                alertEl.className = "p-4 rounded-xl border bg-slate-800 border-slate-700 text-slate-300 flex items-center justify-between shadow-lg";
+                iconEl.className = "w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-slate-400";
+                iconEl.innerHTML = '<i class="fa-solid fa-hourglass-start"></i>';
+                titleEl.innerText = "Drag and drop code snippets";
+                descEl.innerText = `Place correct attributes into the attribute zone & methods into the method zone, leaving the 3 wrong code snippets in the pool.`;
+                return;
+            }
+
+            // Win condition validation:
+            // 1. All correct snippets must be placed (isPlaced = true && correct = true)
+            // 2. All incorrect snippets must NOT be placed (isPlaced = false for correct = false)
+            let allCorrect = true;
+            snippets.forEach(s => {
+                if (s.correct && !s.isPlaced) allCorrect = false;
+                if (!s.correct && s.isPlaced) allCorrect = false;
+            });
+
+            if (allCorrect) {
+                alertEl.className = "p-4 rounded-xl border bg-emerald-950/40 border-emerald-500/50 text-emerald-200 flex items-center justify-between shadow-lg animate-pulse";
+                iconEl.className = "w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/30";
+                iconEl.innerHTML = '<i class="fa-solid fa-check text-base"></i>';
+                titleEl.innerText = "All answers are correct! Great job!";
+                descEl.innerText = "You successfully placed all correct attributes and methods in their proper zones while leaving the 3 wrong code snippets in the pool.";
+            } else {
+                alertEl.className = "p-4 rounded-xl border bg-rose-950/40 border-rose-500/50 text-rose-200 flex items-center justify-between shadow-lg";
+                iconEl.className = "w-8 h-8 rounded-full bg-rose-600 flex items-center justify-center text-white shadow-md shadow-rose-500/30";
+                iconEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-base"></i>';
+                titleEl.innerText = "Some of the answers are wrong.";
+                descEl.innerText = "Check your placements and make sure all 3 wrong code snippets remain in the pool.";
+            }
+        }
+
+        function resetGame() {
+            initGame();
+        }
+
+        window.onload = function() {
+            initGame();
+        };
+    </script>
+</body>
+</html>
